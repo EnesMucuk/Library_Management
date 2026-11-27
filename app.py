@@ -1,5 +1,5 @@
 from flask import Flask
-from models import db, Book, User
+from models import db, Book, User, Borrow
 
 app = Flask(__name__)
 
