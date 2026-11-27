@@ -1,16 +1,16 @@
 from flask import Flask
-from flask_sqlalchemy import SQLAlchemy
+from models import db, Book, User
 
 app = Flask(__name__)
 
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///library.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
 
-db = SQLAlchemy(app)
+db.init_app(app)
 
 @app.route('/')
 def home():
-    return "Kütüphane Yönetim Sistemi Çalışıyor! (Veritabanı Bağlandı)"
+    return "Kütüphane Yönetim Sistemi Çalışıyor! (Veritabanı ve Modeller Hazır)"
 
 if __name__ == '__main__':
     with app.app_context():
