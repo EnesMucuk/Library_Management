@@ -1,4 +1,5 @@
 from flask import Flask, request, jsonify
+from sqlalchemy import or_
 from models import db, Book, User, Borrow
 
 app = Flask(__name__)
@@ -40,6 +41,32 @@ def add_book():
             "is_available": new_book.is_available
         }
     }), 201
+    
+@app.route('/books', methods=['GET'])
+def get_books():
+    search = request.args.get('q', '').strip()
+
+    if search:
+        books = Book.query.filter(
+            or_(
+                Book.title.ilike(f'%{search}%'),
+                Book.author.ilike(f'%{search}%')
+            )
+        ).all()
+    else:
+        books = Book.query.all()
+
+    result = [
+        {
+            "id": book.id,
+            "title": book.title,
+            "author": book.author,
+            "isbn": book.isbn,
+            "is_available": book.is_available
+        }
+        for book in books
+    ]
+    return jsonify(result), 200
 
 if __name__ == '__main__':
     with app.app_context():
