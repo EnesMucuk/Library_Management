@@ -68,6 +68,50 @@ def get_books():
     ]
     return jsonify(result), 200
 
+@app.route('/update_book/<int:book_id>', methods=['PUT'])
+def update_book(book_id):
+    book = db.session.get(Book, book_id)
+    if not book:
+        return jsonify({"error": "Kitap bulunamadı."}), 404
+
+    data = request.get_json() or request.form
+
+    if 'title' in data:
+        book.title = data['title']
+    if 'author' in data:
+        book.author = data['author']
+    if 'isbn' in data:
+        existing = Book.query.filter(Book.isbn == data['isbn'], Book.id != book_id).first()
+        if existing:
+            return jsonify({"error": "Bu ISBN başka bir kitapta kullanılıyor."}), 409
+        book.isbn = data['isbn']
+    if 'is_available' in data:
+        book.is_available = bool(data['is_available'])
+
+    db.session.commit()
+
+    return jsonify({
+        "message": "Kitap başarıyla güncellendi.",
+        "book": {
+            "id": book.id,
+            "title": book.title,
+            "author": book.author,
+            "isbn": book.isbn,
+            "is_available": book.is_available
+        }
+    }), 200
+
+@app.route('/delete_book/<int:book_id>', methods=['DELETE'])
+def delete_book(book_id):
+    book = db.session.get(Book, book_id)
+    if not book:
+        return jsonify({"error": "Kitap bulunamadı."}), 404
+
+    db.session.delete(book)
+    db.session.commit()
+
+    return jsonify({"message": f"ID {book_id} numaralı kitap başarıyla silindi."}), 200
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
