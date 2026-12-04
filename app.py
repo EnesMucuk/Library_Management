@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify, render_template
+from flask import Flask, request, jsonify, render_template, redirect, url_for
 from sqlalchemy import or_
 from models import db, Book, User, Borrow
 from datetime import datetime, timezone
@@ -12,7 +12,72 @@ db.init_app(app)
 
 @app.route('/')
 def home():
-    return render_template('index.html')
+    search = request.args.get('q', '').strip()
+    if search:
+        books = Book.query.filter(
+            or_(
+                Book.title.ilike(f'%{search}%'),
+                Book.author.ilike(f'%{search}%')
+            )
+        ).all()
+    else:
+        books = Book.query.all()
+
+    users = User.query.all()
+    return render_template('index.html', books=books, users=users, search=search)
+
+
+@app.route('/web/add_book', methods=['POST'])
+def web_add_book():
+    title = request.form.get('title', '').strip()
+    author = request.form.get('author', '').strip()
+    isbn = request.form.get('isbn', '').strip()
+
+    if title and author and isbn and not Book.query.filter_by(isbn=isbn).first():
+        new_book = Book(title=title, author=author, isbn=isbn)
+        db.session.add(new_book)
+        db.session.commit()
+
+    return redirect(url_for('home'))
+
+
+@app.route('/web/checkout/<int:book_id>', methods=['POST'])
+def web_checkout(book_id):
+    user_id = request.form.get('user_id', type=int)
+    book = db.session.get(Book, book_id)
+    user = db.session.get(User, user_id)
+
+    if book and user and book.is_available:
+        active_borrows = Borrow.query.filter_by(user_id=user.id, return_date=None).count()
+        if active_borrows < 3:
+            book.is_available = False
+            db.session.add(Borrow(user_id=user.id, book_id=book.id))
+            db.session.commit()
+
+    return redirect(url_for('home'))
+
+
+@app.route('/web/return/<int:book_id>', methods=['POST'])
+def web_return(book_id):
+    book = db.session.get(Book, book_id)
+    active_borrow = Borrow.query.filter_by(book_id=book_id, return_date=None).first()
+
+    if book and active_borrow:
+        active_borrow.return_date = datetime.now(timezone.utc)
+        book.is_available = True
+        db.session.commit()
+
+    return redirect(url_for('home'))
+
+
+@app.route('/web/delete_book/<int:book_id>', methods=['POST'])
+def web_delete_book(book_id):
+    book = db.session.get(Book, book_id)
+    if book and book.is_available:
+        db.session.delete(book)
+        db.session.commit()
+
+    return redirect(url_for('home'))
 
 @app.route('/add_book', methods=['POST'])
 def add_book():

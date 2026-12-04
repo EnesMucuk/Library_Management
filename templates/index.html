@@ -1,11 +1,133 @@
 {% extends "base.html" %} {% block title %}Ana Sayfa - Kütüphane{% endblock %}
 {% block content %}
-<div class="p-5 mb-4 bg-white rounded-3 shadow-sm">
-  <div class="container-fluid py-3">
-    <h1 class="display-6 fw-bold">Kütüphane Yönetim Sistemi</h1>
-    <p class="col-md-8 fs-5 text-muted">
-      Kitap envanterini yönetin, ödünç verme ve iade işlemlerini takip edin.
-    </p>
+<div class="row g-4">
+  <!-- Kitap Ekleme Formu -->
+  <div class="col-md-4">
+    <div class="card shadow-sm">
+      <div class="card-header bg-dark text-white">Yeni Kitap Ekle</div>
+      <div class="card-body">
+        <form action="{{ url_for('web_add_book') }}" method="POST">
+          <div class="mb-3">
+            <label class="form-label">Kitap Adı</label>
+            <input type="text" name="title" class="form-control" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Yazar</label>
+            <input type="text" name="author" class="form-control" required />
+          </div>
+          <div class="mb-3">
+            <label class="form-label">ISBN</label>
+            <input type="text" name="isbn" class="form-control" required />
+          </div>
+          <button type="submit" class="btn btn-primary w-100">
+            Kitap Ekle
+          </button>
+        </form>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kitap Listesi ve Arama -->
+  <div class="col-md-8">
+    <div class="card shadow-sm">
+      <div
+        class="card-header bg-white d-flex justify-content-between align-items-center"
+      >
+        <span class="fw-bold">Kitap Envanteri ({{ books|length }})</span>
+        <form class="d-flex" method="GET" action="{{ url_for('home') }}">
+          <input
+            type="text"
+            name="q"
+            value="{{ search }}"
+            class="form-control form-control-sm me-2"
+            placeholder="Kitap veya yazar ara..."
+          />
+          <button type="submit" class="btn btn-sm btn-outline-secondary">
+            Ara
+          </button>
+        </form>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>ID</th>
+              <th>Kitap / Yazar</th>
+              <th>ISBN</th>
+              <th>Durum</th>
+              <th class="text-end">İşlem</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for book in books %}
+            <tr>
+              <td>{{ book.id }}</td>
+              <td>
+                <div class="fw-semibold">{{ book.title }}</div>
+                <small class="text-muted">{{ book.author }}</small>
+              </td>
+              <td><code>{{ book.isbn }}</code></td>
+              <td>
+                {% if book.is_available %}
+                <span class="badge bg-success">Müsait</span>
+                {% else %}
+                <span class="badge bg-warning text-dark">Ödünçte</span>
+                {% endif %}
+              </td>
+              <td class="text-end">
+                {% if book.is_available %}
+                <form
+                  action="{{ url_for('web_checkout', book_id=book.id) }}"
+                  method="POST"
+                  class="d-inline-flex gap-1"
+                >
+                  <select
+                    name="user_id"
+                    class="form-select form-select-sm"
+                    style="width: auto"
+                    required
+                  >
+                    {% for user in users %}
+                    <option value="{{ user.id }}">{{ user.name }}</option>
+                    {% endfor %}
+                  </select>
+                  <button type="submit" class="btn btn-sm btn-outline-primary">
+                    Ödünç Ver
+                  </button>
+                </form>
+                <form
+                  action="{{ url_for('web_delete_book', book_id=book.id) }}"
+                  method="POST"
+                  class="d-inline"
+                >
+                  <button type="submit" class="btn btn-sm btn-outline-danger">
+                    Sil
+                  </button>
+                </form>
+                {% else %}
+                <form
+                  action="{{ url_for('web_return', book_id=book.id) }}"
+                  method="POST"
+                  class="d-inline"
+                >
+                  <button type="submit" class="btn btn-sm btn-outline-success">
+                    İade Et
+                  </button>
+                </form>
+                {% endif %}
+              </td>
+            </tr>
+            {% else %}
+            <tr>
+              <td colspan="5" class="text-center text-muted py-4">
+                Kayıtlı kitap bulunamadı.
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
   </div>
 </div>
 {% endblock %}
