@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify
 from sqlalchemy import or_
 from models import db, Book, User, Borrow
+from datetime import datetime, timezone
 
 app = Flask(__name__)
 
@@ -172,6 +173,37 @@ def checkout_book():
             "borrow_date": borrow.borrow_date.isoformat()
         }
     }), 201
+    
+@app.route('/return', methods=['POST'])
+def return_book():
+    data = request.get_json() or request.form
+    book_id = data.get('book_id')
+
+    if not book_id:
+        return jsonify({"error": "book_id alanı zorunludur."}), 400
+
+    book = db.session.get(Book, book_id)
+    if not book:
+        return jsonify({"error": "Kitap bulunamadı."}), 404
+
+    active_borrow = Borrow.query.filter_by(book_id=book.id, return_date=None).first()
+    if not active_borrow:
+        return jsonify({"error": "Bu kitap için aktif bir ödünç kaydı bulunamadı."}), 400
+
+    active_borrow.return_date = datetime.now(timezone.utc)
+    book.is_available = True
+    db.session.commit()
+
+    return jsonify({
+        "message": "Kitap başarıyla iade edildi.",
+        "borrow": {
+            "id": active_borrow.id,
+            "user_id": active_borrow.user_id,
+            "book_id": active_borrow.book_id,
+            "borrow_date": active_borrow.borrow_date.isoformat(),
+            "return_date": active_borrow.return_date.isoformat()
+        }
+    }), 200
 
 if __name__ == '__main__':
     with app.app_context():
