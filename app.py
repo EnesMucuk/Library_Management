@@ -1,4 +1,4 @@
-from flask import Flask, request, jsonify
+from flask import Flask, request, jsonify, render_template
 from sqlalchemy import or_
 from models import db, Book, User, Borrow
 from datetime import datetime, timezone
@@ -12,7 +12,7 @@ db.init_app(app)
 
 @app.route('/')
 def home():
-    return "Kütüphane Yönetim Sistemi Çalışıyor!"
+    return render_template('index.html')
 
 @app.route('/add_book', methods=['POST'])
 def add_book():
