@@ -1,9 +1,10 @@
-from flask import Flask, request, jsonify, render_template, redirect, url_for
+from flask import Flask, request, jsonify, render_template, redirect, url_for, flash
 from sqlalchemy import or_
 from models import db, Book, User, Borrow
 from datetime import datetime, timezone
 
 app = Flask(__name__)
+app.secret_key = 'library-secret-key'
 
 app.config['SQLALCHEMY_DATABASE_URI'] = 'sqlite:///library.db'
 app.config['SQLALCHEMY_TRACK_MODIFICATIONS'] = False
@@ -33,10 +34,15 @@ def web_add_book():
     author = request.form.get('author', '').strip()
     isbn = request.form.get('isbn', '').strip()
 
-    if title and author and isbn and not Book.query.filter_by(isbn=isbn).first():
+    if not title or not author or not isbn:
+        flash("Lütfen tüm alanları doldurun.", "danger")
+    elif Book.query.filter_by(isbn=isbn).first():
+        flash("Bu ISBN numarasına sahip bir kitap zaten mevcut!", "warning")
+    else:
         new_book = Book(title=title, author=author, isbn=isbn)
         db.session.add(new_book)
         db.session.commit()
+        flash(f"'{title}' başarıyla eklendi.", "success")
 
     return redirect(url_for('home'))
 
@@ -47,12 +53,19 @@ def web_checkout(book_id):
     book = db.session.get(Book, book_id)
     user = db.session.get(User, user_id)
 
-    if book and user and book.is_available:
+    if not book or not user:
+        flash("Kitap veya kullanıcı bulunamadı.", "danger")
+    elif not book.is_available:
+        flash("Bu kitap şu an ödünç verilmiş durumda.", "warning")
+    else:
         active_borrows = Borrow.query.filter_by(user_id=user.id, return_date=None).count()
-        if active_borrows < 3:
+        if active_borrows >= 3:
+            flash(f"{user.name} maksimum ödünç alma limitine (3 kitap) ulaştı!", "danger")
+        else:
             book.is_available = False
             db.session.add(Borrow(user_id=user.id, book_id=book.id))
             db.session.commit()
+            flash(f"'{book.title}' kitabı {user.name} adlı kullanıcıya ödünç verildi.", "success")
 
     return redirect(url_for('home'))
 
@@ -66,6 +79,9 @@ def web_return(book_id):
         active_borrow.return_date = datetime.now(timezone.utc)
         book.is_available = True
         db.session.commit()
+        flash(f"'{book.title}' başarıyla iade edildi.", "info")
+    else:
+        flash("İade edilecek aktif bir ödünç kaydı bulunamadı.", "warning")
 
     return redirect(url_for('home'))
 
@@ -74,8 +90,12 @@ def web_return(book_id):
 def web_delete_book(book_id):
     book = db.session.get(Book, book_id)
     if book and book.is_available:
+        title = book.title
         db.session.delete(book)
         db.session.commit()
+        flash(f"'{title}' silindi.", "secondary")
+    else:
+        flash("Ödünçte olan veya bulunamayan kitap silinemez.", "danger")
 
     return redirect(url_for('home'))
 
