@@ -25,7 +25,67 @@ def home():
         books = Book.query.all()
 
     users = User.query.all()
-    return render_template('index.html', books=books, users=users, search=search)
+
+    # Her üyenin aktif ödünç sayısını hesapla
+    user_active_counts = {
+        u.id: Borrow.query.filter_by(user_id=u.id, return_date=None).count()
+        for u in users
+    }
+
+    # Özet kartları için istatistikler
+    stats = {
+        "total_books": Book.query.count(),
+        "available_books": Book.query.filter_by(is_available=True).count(),
+        "borrowed_books": Book.query.filter_by(is_available=False).count(),
+        "total_users": len(users)
+    }
+
+    return render_template(
+        'index.html',
+        books=books,
+        users=users,
+        user_active_counts=user_active_counts,
+        stats=stats,
+        search=search
+    )
+
+
+@app.route('/web/add_user', methods=['POST'])
+def web_add_user():
+    name = request.form.get('name', '').strip()
+    email = request.form.get('email', '').strip()
+
+    if not name or not email:
+        flash("Lütfen ad soyad ve e-posta alanlarını doldurun.", "danger")
+    elif User.query.filter_by(email=email).first():
+        flash("Bu e-posta adresiyle kayıtlı bir üye zaten var!", "warning")
+    else:
+        db.session.add(User(name=name, email=email))
+        db.session.commit()
+        flash(f"'{name}' sisteme üye olarak eklendi.", "success")
+
+    return redirect(url_for('home'))
+
+
+@app.route('/web/delete_user/<int:user_id>', methods=['POST'])
+def web_delete_user(user_id):
+    user = db.session.get(User, user_id)
+    if not user:
+        flash("Üye bulunamadı.", "danger")
+        return redirect(url_for('home'))
+
+    active_borrows = Borrow.query.filter_by(user_id=user.id, return_date=None).count()
+    if active_borrows > 0:
+        flash(f"{user.name} adlı üyenin iade etmediği {active_borrows} kitap var, silinemez!", "danger")
+    else:
+        # Geçmiş (iade edilmiş) ödünç kayıtlarını temizleyip üyeyi sil
+        Borrow.query.filter_by(user_id=user.id).delete()
+        name = user.name
+        db.session.delete(user)
+        db.session.commit()
+        flash(f"'{name}' üyelikten çıkarıldı.", "secondary")
+
+    return redirect(url_for('home'))
 
 
 @app.route('/web/add_book', methods=['POST'])
