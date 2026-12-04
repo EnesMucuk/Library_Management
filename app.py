@@ -112,6 +112,67 @@ def delete_book(book_id):
 
     return jsonify({"message": f"ID {book_id} numaralı kitap başarıyla silindi."}), 200
 
+@app.route('/add_user', methods=['POST'])
+def add_user():
+    data = request.get_json() or request.form
+    name = data.get('name')
+    email = data.get('email')
+
+    if not name or not email:
+        return jsonify({"error": "name ve email alanları zorunludur."}), 400
+
+    if User.query.filter_by(email=email).first():
+        return jsonify({"error": "Bu email ile kayıtlı bir kullanıcı zaten var."}), 409
+
+    new_user = User(name=name, email=email)
+    db.session.add(new_user)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Kullanıcı başarıyla eklendi.",
+        "user": {"id": new_user.id, "name": new_user.name, "email": new_user.email}
+    }), 201
+
+
+@app.route('/checkout', methods=['POST'])
+def checkout_book():
+    data = request.get_json() or request.form
+    user_id = data.get('user_id')
+    book_id = data.get('book_id')
+
+    if not user_id or not book_id:
+        return jsonify({"error": "user_id ve book_id zorunludur."}), 400
+
+    user = db.session.get(User, user_id)
+    book = db.session.get(Book, book_id)
+
+    if not user:
+        return jsonify({"error": "Kullanıcı bulunamadı."}), 404
+    if not book:
+        return jsonify({"error": "Kitap bulunamadı."}), 404
+    if not book.is_available:
+        return jsonify({"error": "Bu kitap şu an ödünç verilmiş durumda."}), 400
+
+    # Maksimum 3 aktif kitap limiti kontrolü
+    active_borrows = Borrow.query.filter_by(user_id=user.id, return_date=None).count()
+    if active_borrows >= 3:
+        return jsonify({"error": "Kullanıcı maksimum ödünç alma limitine (3 kitap) ulaştı."}), 400
+
+    book.is_available = False
+    borrow = Borrow(user_id=user.id, book_id=book.id)
+    db.session.add(borrow)
+    db.session.commit()
+
+    return jsonify({
+        "message": "Kitap başarıyla ödünç verildi.",
+        "borrow": {
+            "id": borrow.id,
+            "user_id": borrow.user_id,
+            "book_id": borrow.book_id,
+            "borrow_date": borrow.borrow_date.isoformat()
+        }
+    }), 201
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
