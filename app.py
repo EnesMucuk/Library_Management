@@ -205,6 +205,39 @@ def return_book():
         }
     }), 200
 
+
+LOAN_PERIOD_DAYS = 14
+DAILY_FINE_TL = 5
+
+@app.route('/overdue', methods=['GET'])
+def get_overdue_books():
+    active_borrows = Borrow.query.filter_by(return_date=None).all()
+    now = datetime.now(timezone.utc).replace(tzinfo=None)
+    overdue_list = []
+
+    for borrow in active_borrows:
+        borrow_date = borrow.borrow_date.replace(tzinfo=None)
+        days_passed = (now - borrow_date).days
+
+        if days_passed > LOAN_PERIOD_DAYS:
+            overdue_days = days_passed - LOAN_PERIOD_DAYS
+            fine = overdue_days * DAILY_FINE_TL
+            overdue_list.append({
+                "borrow_id": borrow.id,
+                "user_id": borrow.user_id,
+                "user_name": borrow.user.name,
+                "book_id": borrow.book_id,
+                "book_title": borrow.book.title,
+                "borrow_date": borrow.borrow_date.isoformat(),
+                "overdue_days": overdue_days,
+                "fine_tl": fine
+            })
+
+    return jsonify({
+        "overdue_count": len(overdue_list),
+        "overdue_books": overdue_list
+    }), 200
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
