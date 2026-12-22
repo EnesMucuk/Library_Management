@@ -382,6 +382,11 @@ def get_overdue_books():
         "overdue_count": len(overdue_list),
         "overdue_books": overdue_list
     }), 200
+    
+@app.route('/health', methods=['GET'])
+def health():
+    return {"status": "ok"}, 200
+
 
 if __name__ == '__main__':
     with app.app_context():

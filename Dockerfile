@@ -9,4 +9,4 @@ COPY . .
 
 EXPOSE 5000
 
-CMD ["python", "app.py"]
+CMD ["sh", "-c", "python -c 'from app import app, db; import models; app.app_context().push(); db.create_all()' && exec gunicorn --bind 0.0.0.0:${PORT:-5000} app:app"]
